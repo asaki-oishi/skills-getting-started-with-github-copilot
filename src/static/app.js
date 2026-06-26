@@ -4,14 +4,43 @@ document.addEventListener("DOMContentLoaded", () => {
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
 
+  function renderActivitiesError(message) {
+    activitiesList.innerHTML = `<p>${message}</p>`;
+  }
+
+  function resetActivitySelect() {
+    activitySelect.innerHTML = "";
+
+    const defaultOption = document.createElement("option");
+    defaultOption.value = "";
+    defaultOption.textContent = "-- Select an activity --";
+    activitySelect.appendChild(defaultOption);
+  }
+
   // Function to fetch activities from API
   async function fetchActivities() {
+    activitiesList.innerHTML = "<p>Loading activities...</p>";
+    resetActivitySelect();
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+
     try {
-      const response = await fetch("/activities");
+      const response = await fetch("/activities", { signal: controller.signal });
+
+      if (!response.ok) {
+        throw new Error(`Failed to load activities (status: ${response.status})`);
+      }
+
       const activities = await response.json();
 
       // Clear loading message
       activitiesList.innerHTML = "";
+
+      if (Object.keys(activities).length === 0) {
+        activitiesList.innerHTML = "<p>No activities are currently available.</p>";
+        return;
+      }
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -36,8 +65,15 @@ document.addEventListener("DOMContentLoaded", () => {
         activitySelect.appendChild(option);
       });
     } catch (error) {
-      activitiesList.innerHTML = "<p>Failed to load activities. Please try again later.</p>";
+      const errorMessage =
+        error.name === "AbortError"
+          ? "Request timed out while loading activities. Please try again."
+          : "Failed to load activities. Please try again later.";
+
+      renderActivitiesError(errorMessage);
       console.error("Error fetching activities:", error);
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
